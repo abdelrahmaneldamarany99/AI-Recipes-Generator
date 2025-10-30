@@ -1,0 +1,161 @@
+{
+  "info": {
+    "name": "Recipe Generator - Email Edge Function",
+    "description": "Collection to test the Supabase Email Edge Function",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Send Basic Email",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer YOUR_SUPABASE_ANON_KEY",
+            "description": "Replace with your actual Supabase anon key"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"test@example.com\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "https://YOUR_PROJECT_REF.supabase.co/functions/v1/send-email",
+          "protocol": "https",
+          "host": ["YOUR_PROJECT_REF", "supabase", "co"],
+          "path": ["functions", "v1", "send-email"],
+          "description": "Replace YOUR_PROJECT_REF with your actual Supabase project reference"
+        },
+        "description": "Send a basic email with default subject and content"
+      },
+      "response": []
+    },
+    {
+      "name": "Send Custom Email",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer YOUR_SUPABASE_ANON_KEY",
+            "description": "Replace with your actual Supabase anon key"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"user@example.com\",\n  \"subject\": \"Welcome to Recipe Generator!\",\n  \"content\": \"Thank you for joining our platform. We're excited to have you on board!\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "https://YOUR_PROJECT_REF.supabase.co/functions/v1/send-email",
+          "protocol": "https",
+          "host": ["YOUR_PROJECT_REF", "supabase", "co"],
+          "path": ["functions", "v1", "send-email"],
+          "description": "Replace YOUR_PROJECT_REF with your actual Supabase project reference"
+        },
+        "description": "Send a custom email with specific subject and content"
+      },
+      "response": []
+    },
+    {
+      "name": "Test Invalid Email",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer YOUR_SUPABASE_ANON_KEY",
+            "description": "Replace with your actual Supabase anon key"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"invalid-email\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "https://YOUR_PROJECT_REF.supabase.co/functions/v1/send-email",
+          "protocol": "https",
+          "host": ["YOUR_PROJECT_REF", "supabase", "co"],
+          "path": ["functions", "v1", "send-email"],
+          "description": "Replace YOUR_PROJECT_REF with your actual Supabase project reference"
+        },
+        "description": "Test error handling with invalid email format"
+      },
+      "response": []
+    },
+    {
+      "name": "Test Missing Email",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer YOUR_SUPABASE_ANON_KEY",
+            "description": "Replace with your actual Supabase anon key"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"subject\": \"Test without email\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "https://YOUR_PROJECT_REF.supabase.co/functions/v1/send-email",
+          "protocol": "https",
+          "host": ["YOUR_PROJECT_REF", "supabase", "co"],
+          "path": ["functions", "v1", "send-email"],
+          "description": "Replace YOUR_PROJECT_REF with your actual Supabase project reference"
+        },
+        "description": "Test error handling when email parameter is missing"
+      },
+      "response": []
+    }
+  ],
+  "variable": [
+    {
+      "key": "SUPABASE_URL",
+      "value": "https://YOUR_PROJECT_REF.supabase.co",
+      "description": "Your Supabase project URL"
+    },
+    {
+      "key": "SUPABASE_ANON_KEY",
+      "value": "YOUR_ANON_KEY_HERE",
+      "description": "Your Supabase anonymous key"
+    }
+  ]
+}

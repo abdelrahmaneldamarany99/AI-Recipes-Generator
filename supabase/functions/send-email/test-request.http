@@ -1,0 +1,58 @@
+# Test Email Function - HTTP Requests
+# يمكنك استخدام هذه الطلبات لاختبار الدالة
+
+# 1. اختبار مع Authorization Header
+POST https://muxscyjmtsiohkkkqvdi.supabase.co/functions/v1/send-email
+Content-Type: application/json
+Authorization: Bearer YOUR_ANON_KEY_HERE
+
+{
+  "email": "test@example.com"
+}
+
+###
+
+# 2. اختبار مع apikey Header
+POST https://muxscyjmtsiohkkkqvdi.supabase.co/functions/v1/send-email
+Content-Type: application/json
+apikey: YOUR_ANON_KEY_HERE
+
+{
+  "email": "test@example.com"
+}
+
+###
+
+# 3. اختبار إيميل مخصص
+POST https://muxscyjmtsiohkkkqvdi.supabase.co/functions/v1/send-email
+Content-Type: application/json
+Authorization: Bearer YOUR_ANON_KEY_HERE
+
+{
+  "email": "user@example.com",
+  "subject": "اختبار من Recipe Generator",
+  "content": "هذا إيميل اختبار من Supabase Edge Function!"
+}
+
+###
+
+# 4. اختبار إيميل حقيقي (استبدل بإيميلك)
+POST https://muxscyjmtsiohkkkqvdi.supabase.co/functions/v1/send-email
+Content-Type: application/json
+Authorization: Bearer YOUR_ANON_KEY_HERE
+
+{
+  "email": "your-real-email@gmail.com",
+  "subject": "اختبار SMTP من Supabase",
+  "content": "إذا وصل هذا الإيميل، فمعنى ذلك أن SMTP يعمل بشكل صحيح!"
+}
+
+###
+
+# 5. اختبار بدون authentication (قد لا يعمل)
+POST https://muxscyjmtsiohkkkqvdi.supabase.co/functions/v1/send-email
+Content-Type: application/json
+
+{
+  "email": "test@example.com"
+}
