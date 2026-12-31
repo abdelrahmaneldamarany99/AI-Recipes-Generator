@@ -1,184 +1,156 @@
-# Recipe Generator with Supabase & Gemini AI
+# Recipe Generator
 
-A modern recipe generator application that uses Google's Gemini AI to create recipes from ingredients and stores them in Supabase with user authentication.
+Recipe Generator is a React SPA for turning a pantry checklist and free-text ingredients into a saved recipe. It uses Supabase for auth and persistence, Supabase Edge Functions for Gemini-powered recipe generation, and optional Unsplash images.
 
-## Features
+## What it does
 
-- 🔐 **User Authentication** - Sign up, sign in, and manage your account
-- 🍳 **AI Recipe Generation** - Generate recipes from ingredients using Gemini AI
-- 🖼️ **Recipe Images** - AI-generated images for each recipe
-- 💾 **Recipe Storage** - Save, view, and manage your recipes
-- 🗑️ **Recipe Management** - Delete individual recipes or clear all
-- 📱 **Responsive Design** - Beautiful UI that works on all devices
+- Lets users sign up, sign in, and stay authenticated through Supabase Auth.
+- Maintains an ingredient checklist with availability and estimated prices.
+- Combines checked ingredients with free-text input and sends them to the `generate-recipe` Edge Function.
+- Parses the model response into title, time, difficulty, servings, and instructions.
+- Saves generated recipes to Postgres through row-level-security policies.
+- Supports a saved-recipe library with view, delete, and clear-all actions.
+- Adds generated or saved recipes to a cart and provides a checkout summary page.
+- Supports dark mode and responsive layouts for mobile and desktop.
 
-## Tech Stack
+## Stack
 
-- **Frontend**: React + Vite + Tailwind CSS
-- **Backend**: Supabase (Database, Auth, Edge Functions)
-- **AI**: Google Gemini API
-- **Styling**: Tailwind CSS with glassmorphism effects
+- Frontend: React 19, Vite 6, React Router 7, Zustand, Tailwind CSS
+- Backend: Supabase Postgres, Auth, Row Level Security, Edge Functions
+- AI: Google Gemini called only from the `generate-recipe` Edge Function
+- Images: Optional Unsplash API from the browser using a public access key
+- Testing: Vitest unit tests for recipe parsing utilities
 
-## Quick Start (Without Edge Functions)
+## Project structure
 
-For a quick setup without Edge Functions:
+```text
+src/
+  components/       React screens and UI components
+  lib/              environment, Supabase API, parsing, pricing, image helpers
+  store.js          Zustand store for auth, ingredients, view, theme, cart
+  App.jsx           router and toast container
+supabase/
+  migrations/       Postgres schema and RLS policies
+  functions/
+    generate-recipe Gemini recipe generation endpoint
+    recipes/        authenticated recipe CRUD endpoint
+    send-email/     optional SMTP email helper
+public/             static assets
+```
 
-1. **Clone and install:**
-   ```bash
-   git clone <repository-url>
-   cd recipe-generator
-   npm install
-   ```
+## Environment variables
 
-2. **Run setup:**
-   ```bash
-   npm run setup
-   ```
+Copy `.env.example` to `.env.local` for local development:
 
-3. **Configure environment variables** in `.env.local`:
-   ```env
-   VITE_SUPABASE_URL=your_supabase_project_url
-   VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
-   VITE_GEMINI_API_KEY=your_gemini_api_key
-   ```
+```env
+VITE_SUPABASE_URL=https://your-project.supabase.co
+VITE_SUPABASE_ANON_KEY=your-anon-key
+VITE_UNSPLASH_ACCESS_KEY=
+```
 
-4. **Set up database:**
-   ```bash
-   # If you have Supabase CLI installed
-   supabase login
-   supabase link --project-ref your-project-ref
-   supabase db push
-   
-   # Or manually create tables in Supabase Dashboard
-   ```
+`VITE_UNSPLASH_ACCESS_KEY` is optional. Without it, recipes still generate and the UI shows a local fallback image.
 
-5. **Run the application:**
-   ```bash
-   npm run dev
-   ```
-
-## Full Setup with Edge Functions
-
-For full AI-powered recipe generation:
-
-### 1. Set up Supabase
-
-1. Create a new project at [supabase.com](https://supabase.com)
-2. Go to Settings > API to get your project URL and anon key
-3. Copy `env.example` to `.env.local` and fill in your Supabase credentials
-
-### 2. Set up Database
-
-1. Install Supabase CLI: `npm install -g supabase`
-2. Login to Supabase: `supabase login`
-3. Link your project: `supabase link --project-ref your-project-ref`
-4. Run the migration: `supabase db push`
-
-### 3. Set up Edge Functions
-
-1. Start Supabase locally: `npm run supabase:start`
-2. Deploy the Edge Functions:
-   ```bash
-   npm run functions:deploy:all
-   ```
-3. Set environment variables for Edge Functions:
-   ```bash
-   supabase secrets set GEMINI_API_KEY=your_gemini_api_key
-   ```
-
-### 4. Get Gemini API Key
-
-1. Go to [Google AI Studio](https://makersuite.google.com/app/apikey)
-2. Create a new API key
-3. Add it to your `.env.local` file
-
-### 5. Run the Application
+Do not put `GEMINI_API_KEY` in frontend variables. It must be configured as a Supabase Edge Function secret:
 
 ```bash
+supabase secrets set GEMINI_API_KEY=your-gemini-api-key
+```
+
+## Local development
+
+```bash
+npm install
 npm run dev
 ```
 
-## Project Structure
+The app shows a setup screen until Supabase environment variables are present.
 
-```
-src/
-├── components/
-│   ├── Auth.jsx              # Authentication component
-│   ├── RecipeApp.jsx         # Main application component
-│   ├── RecipeList.jsx        # Recipe list and management
-│   ├── SetupGuide.jsx        # Setup instructions
-│   └── GeminiSupabaseRecipes.jsx  # Legacy component
-├── lib/
-│   └── supabase.js           # Supabase client and API functions
-└── App.jsx                   # Root component
+## Supabase setup
 
-supabase/
-├── functions/
-│   ├── generate-recipe/      # Gemini AI integration
-│   └── recipes/              # Recipe CRUD operations
-└── migrations/
-    └── 001_create_tables.sql # Database schema
+```bash
+supabase login
+supabase link --project-ref your-project-ref
+supabase db push
+supabase functions deploy generate-recipe
+supabase functions deploy recipes
+supabase secrets set GEMINI_API_KEY=your-gemini-api-key
 ```
 
-## API Endpoints
+For local Supabase:
 
-### Edge Functions (Full Setup)
+```bash
+npm run supabase:start
+npm run db:push
+npm run functions:deploy:all
+```
 
-- `POST /functions/v1/generate-recipe` - Generate recipe or image
-- `GET /functions/v1/recipes/all` - Get all user recipes
-- `GET /functions/v1/recipes/:id` - Get specific recipe
-- `POST /functions/v1/recipes` - Save new recipe
-- `PUT /functions/v1/recipes/:id` - Update recipe
-- `DELETE /functions/v1/recipes/:id` - Delete specific recipe
-- `DELETE /functions/v1/recipes/all` - Delete all user recipes
+The database migration creates `profiles` and `recipes`, enables RLS, and limits recipe reads to the owning user.
 
-### Direct Supabase (Quick Setup)
+## Vercel deployment
 
-The application can work directly with Supabase without Edge Functions for basic functionality.
+The project is a standard Vite app. Vercel should detect it automatically; if needed, use:
 
-## Usage
+- Build command: `npm run build`
+- Output directory: `dist`
+- Install command: `npm install`
 
-1. **Sign Up/In**: Create an account or sign in with existing credentials
-2. **Generate Recipe**: Enter ingredients separated by commas and click "Generate Recipe"
-3. **Save Recipe**: Click "Save Recipe" to store it in your collection
-4. **View Recipes**: Navigate to "My Recipes" to see all saved recipes
-5. **Manage Recipes**: Delete individual recipes or clear all at once
+`vercel.json` contains SPA rewrites so routes such as `/checkout` resolve to `index.html`.
 
-## Environment Variables
+Set the same `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and optional `VITE_UNSPLASH_ACCESS_KEY` in the Vercel project settings.
 
-Make sure to set these environment variables:
+## Useful scripts
 
-- `VITE_SUPABASE_URL`: Your Supabase project URL
-- `VITE_SUPABASE_ANON_KEY`: Your Supabase anonymous key
-- `VITE_GEMINI_API_KEY`: Your Google Gemini API key
+```bash
+npm run dev          # start Vite dev server
+npm run build        # production build
+npm run preview      # preview production build
+npm run lint         # ESLint
+npm test             # Vitest unit tests
+npm run setup        # create .env.local scaffold
+```
 
-## Troubleshooting
+## API surface
 
-### Common Issues
+Browser code calls Supabase directly for auth and recipe rows. Recipe generation is proxied through an authenticated Edge Function:
 
-1. **"Missing Supabase environment variables"**
-   - Make sure `.env.local` exists and contains the required variables
-   - Restart the development server after updating environment variables
+```text
+POST {SUPABASE_URL}/functions/v1/generate-recipe
+Authorization: Bearer <user access token>
+apikey: <anon key>
+```
 
-2. **"Failed to generate recipe"**
-   - If using Edge Functions: Make sure Supabase is running locally (`npm run supabase:start`)
-   - If not using Edge Functions: The app will use basic recipe templates
+Body:
 
-3. **"Docker not running"**
-   - Install Docker Desktop and make sure it's running
-   - Or use the quick setup without Edge Functions
+```json
+{
+  "ingredients": ["chicken", "rice", "tomato"],
+  "action": "generate"
+}
+```
 
-### Development vs Production
+The Edge Function validates the session, limits ingredient count and length, calls Gemini, and returns `{ "recipe": "..." }`.
 
-- **Development**: Uses basic recipe templates without AI
-- **Production**: Full AI-powered recipe generation with Edge Functions
+## Security notes
 
-## Contributing
+- Gemini credentials stay server-side in Supabase secrets.
+- Recipe rows are scoped by `user_id` in both client queries and RLS policies.
+- The anon key is public by design; never commit service-role keys or SMTP passwords.
+- Optional email functionality is isolated under `supabase/functions/send-email` and requires SMTP secrets.
 
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Submit a pull request
+## Testing
+
+Current automated coverage focuses on deterministic recipe utilities:
+
+```bash
+npm test
+```
+
+Covered behavior includes ingredient parsing, separator handling, deduplication, metadata extraction, and recipe record creation.
+
+## Third-party notices
+
+Direct runtime dependencies and their licenses are summarized in `THIRD_PARTY_NOTICES.md`. Edge Functions additionally use Deno standard library modules and `npm:emailjs`.
 
 ## License
 
-MIT License - feel free to use this project for your own applications!
+Unless otherwise specified by the repository owner, this project is proprietary/all rights reserved. Third-party dependency licenses remain governed by their own terms.

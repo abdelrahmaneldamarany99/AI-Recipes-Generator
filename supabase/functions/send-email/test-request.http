@@ -1,58 +1,53 @@
-# Test Email Function - HTTP Requests
-# يمكنك استخدام هذه الطلبات لاختبار الدالة
+# Email Function Test Requests
+# Replace YOUR_PROJECT_REF and YOUR_ANON_KEY with your Supabase values.
 
-# 1. اختبار مع Authorization Header
-POST https://muxscyjmtsiohkkkqvdi.supabase.co/functions/v1/send-email
+POST https://YOUR_PROJECT_REF.supabase.co/functions/v1/send-email
 Content-Type: application/json
-Authorization: Bearer YOUR_ANON_KEY_HERE
+Authorization: Bearer YOUR_ANON_KEY
 
 {
-  "email": "test@example.com"
+  "to": "test@example.com"
 }
 
 ###
 
-# 2. اختبار مع apikey Header
-POST https://muxscyjmtsiohkkkqvdi.supabase.co/functions/v1/send-email
+POST https://YOUR_PROJECT_REF.supabase.co/functions/v1/send-email
 Content-Type: application/json
-apikey: YOUR_ANON_KEY_HERE
+apikey: YOUR_ANON_KEY
 
 {
-  "email": "test@example.com"
+  "to": "test@example.com"
 }
 
 ###
 
-# 3. اختبار إيميل مخصص
-POST https://muxscyjmtsiohkkkqvdi.supabase.co/functions/v1/send-email
+POST https://YOUR_PROJECT_REF.supabase.co/functions/v1/send-email
 Content-Type: application/json
-Authorization: Bearer YOUR_ANON_KEY_HERE
+Authorization: Bearer YOUR_ANON_KEY
 
 {
-  "email": "user@example.com",
-  "subject": "اختبار من Recipe Generator",
-  "content": "هذا إيميل اختبار من Supabase Edge Function!"
+  "to": "user@example.com",
+  "subject": "Recipe Generator test",
+  "text": "This is a custom test email."
 }
 
 ###
 
-# 4. اختبار إيميل حقيقي (استبدل بإيميلك)
-POST https://muxscyjmtsiohkkkqvdi.supabase.co/functions/v1/send-email
+POST https://YOUR_PROJECT_REF.supabase.co/functions/v1/send-email
 Content-Type: application/json
-Authorization: Bearer YOUR_ANON_KEY_HERE
+Authorization: Bearer YOUR_ANON_KEY
 
 {
-  "email": "your-real-email@gmail.com",
-  "subject": "اختبار SMTP من Supabase",
-  "content": "إذا وصل هذا الإيميل، فمعنى ذلك أن SMTP يعمل بشكل صحيح!"
+  "email": "your-real-email@example.com",
+  "subject": "SMTP test",
+  "html": "<p>If you receive this, SMTP is working.</p>"
 }
 
 ###
 
-# 5. اختبار بدون authentication (قد لا يعمل)
-POST https://muxscyjmtsiohkkkqvdi.supabase.co/functions/v1/send-email
+POST https://YOUR_PROJECT_REF.supabase.co/functions/v1/send-email
 Content-Type: application/json
 
 {
-  "email": "test@example.com"
+  "to": "test@example.com"
 }

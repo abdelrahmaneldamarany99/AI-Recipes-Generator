@@ -1,20 +1,24 @@
-import React, { useState } from "react";
 import Ingredients from "./Ingredients";
 import useStore from "../store";
 
 const AllIngredients = () => {
-  const { ingredients } = useStore();
+  const ingredients = useStore((state) => state.ingredients);
+  const available = ingredients.filter((ingredient) => ingredient.isAvail);
+  const missing = ingredients.filter((ingredient) => !ingredient.isAvail);
+
   return (
-    <div className="bg-white/70 dark:bg-gray-900/70 w-[540px] mt-8 ml-8 backdrop-blur-xl border border-white/40 dark:border-gray-800 shadow-2xl rounded-3xl p-6">
-      <Ingredients
-        ingredients={ingredients.filter((ingredient) => ingredient.isAvail)}
-        title="Available"
-      />
-      <Ingredients
-        ingredients={ingredients.filter((ingredient) => !ingredient.isAvail)}
-        title="Select the ingredients you have available"
-      />
-    </div>
+    <aside className="w-full rounded-3xl border border-white/40 bg-white/70 p-6 shadow-2xl backdrop-blur-xl dark:border-gray-800 dark:bg-gray-900/70 lg:w-[420px] xl:w-[480px]">
+      <div className="mb-2">
+        <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100">
+          Pantry checklist
+        </h2>
+        <p className="text-sm text-gray-500 dark:text-gray-400">
+          Select what you already have, then generate a recipe.
+        </p>
+      </div>
+      <Ingredients ingredients={available} title="Available" />
+      <Ingredients ingredients={missing} title="Need to buy" />
+    </aside>
   );
 };
 

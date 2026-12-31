@@ -21,8 +21,8 @@ if (fs.existsSync(envPath)) {
 VITE_SUPABASE_URL=your_supabase_project_url
 VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
 
-# Gemini API Key
-VITE_GEMINI_API_KEY=your_gemini_api_key
+# Optional Unsplash images
+VITE_UNSPLASH_ACCESS_KEY=
 `;
   
   fs.writeFileSync(envPath, envContent);
@@ -35,17 +35,18 @@ try {
   const { execSync } = await import('child_process');
   execSync('supabase --version', { stdio: 'ignore' });
   console.log('✅ Supabase CLI is installed');
-} catch (error) {
+} catch {
   console.log('❌ Supabase CLI is not installed');
   console.log('📦 Please install it with: npm install -g supabase');
   console.log('   Or visit: https://supabase.com/docs/guides/cli\n');
 }
 
 console.log('\n🚀 Next Steps:');
-console.log('1. Update .env.local with your Supabase and Gemini API credentials');
+console.log('1. Update .env.local with your Supabase credentials');
 console.log('2. Run: supabase login');
 console.log('3. Run: supabase link --project-ref your-project-ref');
 console.log('4. Run: npm run db:push');
 console.log('5. Run: npm run functions:deploy:all');
-console.log('6. Run: npm run dev');
+console.log('6. Set GEMINI_API_KEY as an Edge Function secret');
+console.log('7. Run: npm run dev');
 console.log('\n📚 For detailed instructions, see README.md'); 

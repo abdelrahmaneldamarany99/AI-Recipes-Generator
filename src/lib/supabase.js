@@ -1,191 +1,148 @@
 import { createClient } from "@supabase/supabase-js";
+import { env, isSupabaseConfigured, requireSupabaseConfig } from "./env";
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+const createUnavailableClient = () => ({
+  auth: {
+    getSession: async () => ({ data: { session: null }, error: null }),
+    getUser: async () => ({ data: { user: null }, error: null }),
+    onAuthStateChange: () => ({
+      data: { subscription: { unsubscribe: () => {} } },
+    }),
+    signUp: async () => ({
+      error: { message: "Supabase is not configured" },
+    }),
+    signInWithPassword: async () => ({
+      error: { message: "Supabase is not configured" },
+    }),
+    signOut: async () => ({ error: null }),
+  },
+  from: () => {
+    throw new Error("Supabase is not configured");
+  },
+});
 
-// Create a dummy client if environment variables are not set
-const createDummyClient = () => {
-  console.warn(
-    "⚠️ Supabase environment variables not found. Using dummy client for development."
-  );
-  return {
-    auth: {
-      getSession: async () => ({ data: { session: null }, error: null }),
-      onAuthStateChange: () => ({
-        data: { subscription: { unsubscribe: () => {} } },
-      }),
-      signUp: async () => ({
-        error: { message: "Please configure Supabase environment variables" },
-      }),
-      signInWithPassword: async () => ({
-        error: { message: "Please configure Supabase environment variables" },
-      }),
-      signOut: async () => ({ error: null }),
-    },
-  };
-};
+export const supabase = isSupabaseConfigured
+  ? createClient(env.supabaseUrl, env.supabaseAnonKey)
+  : createUnavailableClient();
 
-const isEnvMissing =
-  !import.meta.env.VITE_SUPABASE_URL ||
-  import.meta.env.VITE_SUPABASE_URL === "https://your-project.supabase.co" ||
-  !import.meta.env.VITE_SUPABASE_ANON_KEY ||
-  import.meta.env.VITE_SUPABASE_ANON_KEY === "your-anon-key";
-
-export const supabase = isEnvMissing
-  ? createDummyClient()
-  : createClient(supabaseUrl, supabaseAnonKey);
-
-// Helper function to get current session
-const getCurrentSession = async () => {
+const getSession = async () => {
   const {
     data: { session },
   } = await supabase.auth.getSession();
   return session;
 };
 
-// Recipe API functions for database operations only
+const requireUser = async () => {
+  const session = await getSession();
+  if (!session?.user) {
+    throw new Error("You must be signed in to use recipes.");
+  }
+  return session.user;
+};
+
+const functionUrl = (name) =>
+  `${env.supabaseUrl.replace(/\/+$/, "")}/functions/v1/${name}`;
+
 export const recipeAPI = {
-  // Generate image using placeholder (can be enhanced later)
-  async generateImage(ingredients) {
-    if (
-      !supabaseUrl ||
-      supabaseUrl === "https://your-project.supabase.co" ||
-      !supabaseAnonKey ||
-      supabaseAnonKey === "your-anon-key"
-    ) {
-      throw new Error(
-        "Please configure Supabase environment variables in .env.local"
-      );
+  async generateRecipe(ingredients) {
+    requireSupabaseConfig();
+    const session = await getSession();
+    if (!session?.access_token) {
+      throw new Error("You must be signed in to generate recipes.");
     }
 
-    // For now, return a placeholder image
-    return {
-      imageUrl:
-        "https://plus.unsplash.com/premium_photo-1670895801174-8278045808f4?q=80&w=1374&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D", // "https://images.unsplash.com/photo-1565299624946-b28f40a0ca4b?w=800&h=600&fit=crop&crop=center"
-    };
+    const response = await fetch(functionUrl("generate-recipe"), {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: env.supabaseAnonKey,
+        Authorization: `Bearer ${session.access_token}`,
+      },
+      body: JSON.stringify({ ingredients, action: "generate" }),
+    });
+
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.error || "Failed to generate recipe.");
+    }
+    if (!data.recipe) {
+      throw new Error("Recipe generation returned no content.");
+    }
+    return data.recipe;
   },
 
-  // Save recipe to database (direct Supabase call)
   async saveRecipe(recipeData) {
-    if (
-      !supabaseUrl ||
-      supabaseUrl === "https://your-project.supabase.co" ||
-      !supabaseAnonKey ||
-      supabaseAnonKey === "your-anon-key"
-    ) {
-      throw new Error(
-        "Please configure Supabase environment variables in .env.local"
-      );
-    }
-
+    requireSupabaseConfig();
+    const user = await requireUser();
     const { data, error } = await supabase
       .from("recipes")
-      .insert(recipeData)
+      .insert({ ...recipeData, user_id: recipeData.user_id ?? user.id })
       .select()
       .single();
 
     if (error) {
       throw new Error(`Failed to save recipe: ${error.message}`);
     }
-
     return { recipe: data };
   },
 
-  // Get all recipes (direct Supabase call)
   async getAllRecipes() {
-    if (
-      !supabaseUrl ||
-      supabaseUrl === "https://your-project.supabase.co" ||
-      !supabaseAnonKey ||
-      supabaseAnonKey === "your-anon-key"
-    ) {
-      throw new Error(
-        "Please configure Supabase environment variables in .env.local"
-      );
-    }
-
+    requireSupabaseConfig();
+    const user = await requireUser();
     const { data, error } = await supabase
       .from("recipes")
       .select("*")
+      .eq("user_id", user.id)
       .order("created_at", { ascending: false });
 
     if (error) {
       throw new Error(`Failed to fetch recipes: ${error.message}`);
     }
-
     return { recipes: data || [] };
   },
 
-  // Get specific recipe (direct Supabase call)
   async getRecipe(id) {
-    if (
-      !supabaseUrl ||
-      supabaseUrl === "https://your-project.supabase.co" ||
-      !supabaseAnonKey ||
-      supabaseAnonKey === "your-anon-key"
-    ) {
-      throw new Error(
-        "Please configure Supabase environment variables in .env.local"
-      );
-    }
-
+    requireSupabaseConfig();
+    const user = await requireUser();
     const { data, error } = await supabase
       .from("recipes")
       .select("*")
       .eq("id", id)
+      .eq("user_id", user.id)
       .single();
 
     if (error) {
       throw new Error(`Failed to fetch recipe: ${error.message}`);
     }
-
     return { recipe: data };
   },
 
-  // Delete specific recipe (direct Supabase call)
   async deleteRecipe(id) {
-    if (
-      !supabaseUrl ||
-      supabaseUrl === "https://your-project.supabase.co" ||
-      !supabaseAnonKey ||
-      supabaseAnonKey === "your-anon-key"
-    ) {
-      throw new Error(
-        "Please configure Supabase environment variables in .env.local"
-      );
-    }
-
-    const { error } = await supabase.from("recipes").delete().eq("id", id);
+    requireSupabaseConfig();
+    const user = await requireUser();
+    const { error } = await supabase
+      .from("recipes")
+      .delete()
+      .eq("id", id)
+      .eq("user_id", user.id);
 
     if (error) {
       throw new Error(`Failed to delete recipe: ${error.message}`);
     }
-
     return { message: "Recipe deleted successfully" };
   },
 
-  // Delete all recipes (direct Supabase call)
   async deleteAllRecipes() {
-    if (
-      !supabaseUrl ||
-      supabaseUrl === "https://your-project.supabase.co" ||
-      !supabaseAnonKey ||
-      supabaseAnonKey === "your-anon-key"
-    ) {
-      throw new Error(
-        "Please configure Supabase environment variables in .env.local"
-      );
-    }
-
+    requireSupabaseConfig();
+    const user = await requireUser();
     const { error } = await supabase
       .from("recipes")
       .delete()
-      .neq("id", "00000000-0000-0000-0000-000000000000"); // Delete all
+      .eq("user_id", user.id);
 
     if (error) {
       throw new Error(`Failed to delete all recipes: ${error.message}`);
     }
-
     return { message: "All recipes deleted successfully" };
   },
 };

@@ -42,8 +42,8 @@ CREATE POLICY "Users can insert their own profile" ON public.profiles
   FOR INSERT WITH CHECK (auth.uid() = id);
 
 -- Create RLS policies for recipes
-CREATE POLICY "Users can view all recipes" ON public.recipes
-  FOR SELECT USING (true);
+CREATE POLICY "Users can view their own recipes" ON public.recipes
+  FOR SELECT USING (auth.uid() = user_id);
 
 CREATE POLICY "Users can insert their own recipes" ON public.recipes
   FOR INSERT WITH CHECK (auth.uid() = user_id);

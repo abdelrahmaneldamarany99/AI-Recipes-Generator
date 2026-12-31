@@ -1,13 +1,21 @@
-import { useState, useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { supabase, recipeAPI } from "../lib/supabase";
+import { isSupabaseConfigured } from "../lib/env";
+import {
+  buildRecipeRecord,
+  extractRecipeDetails,
+  mergeIngredients,
+  parseIngredientsInput,
+  slugify,
+} from "../lib/recipeParser";
+import { estimateIngredientCost, formatPrice } from "../lib/pricing";
+import { fetchRecipeImage } from "../lib/recipeImages";
+import useStore from "../store";
 import Auth from "./Auth";
-import Header from "../components/Header";
-import Footer from "../components/Footer";
+import Header from "./Header";
+import Footer from "./Footer";
 import RecipeList from "./RecipeList";
 import SetupGuide from "./SetupGuide";
-import { GoogleGenerativeAI } from "@google/generative-ai";
-import useStore from "../store";
-import cockingBot from "../assets/istockphoto-1010871486-612x612.jpg";
 import CartModal from "./CartModal";
 import AllIngredients from "./AllIngredients";
 import { toast } from "react-toastify";
@@ -18,259 +26,119 @@ const RecipeApp = () => {
     setUser,
     currentView,
     setCurrentView,
-    ingredients: allIngredients,
+    ingredients: catalog,
+    addToCart,
   } = useStore();
-  const [ingredients, setIngredients] = useState("");
-  const [recipe, setRecipe] = useState("");
-  const [recipeImage, setRecipeImage] = useState("");
+
+  const [ingredientsInput, setIngredientsInput] = useState("");
+  const [recipeText, setRecipeText] = useState("");
+  const [generatedIngredients, setGeneratedIngredients] = useState([]);
+  const [recipeImage, setRecipeImage] = useState(null);
+  const [imageFailed, setImageFailed] = useState(false);
   const [recipePrice, setRecipePrice] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [selectedRecipe, setSelectedRecipe] = useState(null);
-  const [isConfigured, setIsConfigured] = useState(true);
-  const [cartData, setCartData] = useState({ display: false });
+
+  const selectedIngredientNames = useMemo(
+    () => catalog.filter((item) => item.isAvail).map((item) => item.ingredientName),
+    [catalog]
+  );
+
+  const generatedDetails = useMemo(
+    () => extractRecipeDetails(recipeText),
+    [recipeText]
+  );
 
   useEffect(() => {
-    // Check if environment variables are configured
-    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-    const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-
-    if (
-      !supabaseUrl ||
-      !supabaseAnonKey ||
-      supabaseUrl === "https://your-project.supabase.co" ||
-      supabaseAnonKey === "your-anon-key"
-    ) {
-      setIsConfigured(false);
+    if (!isSupabaseConfigured) {
       return;
     }
 
-    // Check current session
     const getSession = async () => {
       const {
         data: { session },
       } = await supabase.auth.getSession();
-      setUser(session?.user || null);
+      setUser(session?.user ?? null);
     };
+
     getSession();
 
-    // Listen for auth changes
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, session) => {
-      setUser(session?.user || null);
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
     });
 
     return () => subscription.unsubscribe();
-  }, []);
+  }, [setUser]);
 
-  const handleAuthChange = (user) => {
-    setUser(user);
-  };
+  if (!isSupabaseConfigured) {
+    return <SetupGuide />;
+  }
 
-  const generateRecipeWithAI = async (ingredientsArray) => {
-    const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
+  if (!user) {
+    return <Auth />;
+  }
 
-    if (!apiKey) {
-      throw new Error(
-        "Gemini API key not found. Please add VITE_GEMINI_API_KEY to your .env.local file."
-      );
-    }
+  const generateRecipe = async (event) => {
+    event.preventDefault();
+    const manualIngredients = parseIngredientsInput(ingredientsInput);
+    const ingredients = mergeIngredients(manualIngredients, selectedIngredientNames);
 
-    const genAI = new GoogleGenerativeAI(apiKey);
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
-
-    const prompt = `Create a detailed recipe using these ingredients: ${ingredientsArray.join(
-      ", "
-    )}. 
-    
-    Please format the response with:
-    - A clear title for the dish
-    - Complete list of ingredients with quantities
-    - Step-by-step cooking instructions
-    - Cooking time in minutes
-    - Difficulty level (easy/medium/hard)
-    - Number of servings
-    
-    Make the recipe practical and delicious.`;
-
-    try {
-      const result = await model.generateContent(prompt);
-      const response = await result.response;
-      return response.text();
-    } catch (error) {
-      console.error("Gemini API Error:", error);
-      throw new Error("Failed to generate recipe with AI. Please try again.");
-    }
-  };
-
-  // const generateRecipeImage = async (recipeTitle, ingredientsArray) => {
-  //   try {
-  //     // Extract main ingredients for better image search
-  //     const mainIngredients = ingredientsArray.slice(0, 3).join(" ");
-  //     const searchQuery = `${recipeTitle} ${mainIngredients} food dish`;
-
-  //     // Use Unsplash Source API (no API key required)
-  //     const imageUrl = `https://source.unsplash.com/featured/800x600/?${encodeURIComponent(
-  //       searchQuery
-  //     )}`;
-
-  //     // Test if the image loads successfully
-  //     return new Promise((resolve) => {
-  //       const img = new Image();
-  //       img.onload = () => resolve(imageUrl);
-  //       img.onerror = () => {
-  //         // Fallback to a general food image
-  //         resolve(`https://source.unsplash.com/featured/800x600/?food`);
-  //       };
-  //       img.src = imageUrl;
-  //     });
-  //   } catch (error) {
-  //     console.error("Image generation error:", error);
-  //     // Fallback to a general food image
-  //     return `https://source.unsplash.com/featured/800x600/?food`;
-  //   }
-  // };
-
-  const generateRecipeImage = async (recipeTitle, ingredientsArray) => {
-    try {
-      const ACCESS_KEY = import.meta.env.VITE_UNSPLASH_ACCESS_KEY;
-      if (!ACCESS_KEY) {
-        throw new Error("Unsplash API key not found.");
-      }
-
-      const mainIngredients = ingredientsArray.slice(0, 2).join(" ");
-      const query = `${recipeTitle} ${mainIngredients}`;
-
-      const response = await fetch(
-        `https://api.unsplash.com/photos/random?query=${encodeURIComponent(
-          query
-        )}&orientation=landscape&client_id=${ACCESS_KEY}`
-      );
-
-      if (!response.ok) {
-        console.error("Unsplash API error:", response.statusText);
-        throw new Error("Failed to fetch image");
-      }
-
-      const data = await response.json();
-      return data.urls?.regular || `https://source.unsplash.com/800x600/?food`;
-    } catch (error) {
-      console.error("Image generation error:", error);
-      return `https://source.unsplash.com/800x600/?food`;
-    }
-  };
-
-  const generateRecipe = async (e) => {
-    e.preventDefault();
-    if (!ingredients.trim()) {
-      setError("Please enter some ingredients.");
+    if (ingredients.length === 0) {
+      setError("Select ingredients from the list or enter at least one ingredient.");
       return;
     }
 
     setLoading(true);
     setError("");
-    setRecipe("");
-    setRecipeImage("");
+    setRecipeText("");
+    setGeneratedIngredients(ingredients);
+    setRecipeImage(null);
+    setImageFailed(false);
+    setSelectedRecipe(null);
 
     try {
-      const ingredientsArray = ingredients
-        .split(/[,;:،؛\+\-\\\/\s|]+/)
-        .map((i) => i.trim())
-        .filter((i) => i);
+      const text = await recipeAPI.generateRecipe(ingredients);
+      setRecipeText(text);
+      setRecipePrice(estimateIngredientCost(ingredients, catalog));
 
-      const validIngredients = ingredientsArray.filter((ingredient) =>
-        allIngredients.some(
-          (ing) =>
-            ing.ingredientName.trim().toLowerCase() ===
-            ingredient.trim().toLocaleLowerCase()
-        )
-      );
-
-      if (validIngredients.length === 0) {
-        toast.error("No matching ingredients found in the database.");
-        return;
-      }
-
-      const totalPrice = ingredientsArray.reduce((acc, curr) => {
-        const getPrice = (currentIngredient) => {
-          const price =
-            allIngredients.find(
-              (ing) =>
-                ing.ingredientName.trim().toLowerCase() ===
-                currentIngredient.trim().toLowerCase()
-            )?.pricePerKGM ?? 10;
-          return price;
-        };
-        return acc + getPrice(curr);
-      }, 0);
-      setRecipePrice(totalPrice);
-
-      // Generate recipe using GoogleGenerativeAI
-      const recipeText = await generateRecipeWithAI(ingredientsArray);
-      setRecipe(recipeText);
-
-      // Extract recipe title from the first line
-      const lines = recipeText.split("\n").filter(Boolean);
-      const recipeTitle = lines[0] || "Generated Recipe";
-
-      // Generate image for the recipe
+      const details = extractRecipeDetails(text);
       try {
-        const imageUrl = await generateRecipeImage(
-          recipeTitle,
-          ingredientsArray
+        const image = await fetchRecipeImage(
+          `${details.title} ${ingredients.slice(0, 3).join(" ")}`
         );
-        setRecipeImage(imageUrl);
+        setRecipeImage(image);
       } catch (imageError) {
-        console.log("Image generation failed:", imageError);
-        // Don't set any image URL, let the SVG placeholder show
+        console.warn("Recipe image unavailable:", imageError.message);
         setRecipeImage(null);
       }
 
       setCurrentView("recipe");
     } catch (err) {
-      setError(`Error: ${err.message}`);
+      setError(err.message || "Failed to generate recipe.");
     } finally {
       setLoading(false);
     }
   };
 
   const saveRecipe = async () => {
-    if (!recipe) return;
+    if (!recipeText) return;
 
     try {
       setLoading(true);
-
-      // Parse recipe to extract title and other details
-      const lines = recipe.split("\n").filter(Boolean);
-      const title = lines[0] || "Generated Recipe";
-
-      // Extract cooking time, difficulty, and servings from recipe text
-      const cookingTimeMatch = recipe.match(/(\d+)\s*(?:minutes?|mins?)/i);
-      const difficultyMatch = recipe.match(/(easy|medium|hard)/i);
-      const servingsMatch = recipe.match(/(\d+)\s*(?:servings?|people)/i);
-
-      const recipeData = {
-        title,
-        ingredients: ingredients
-          .split(/[,;:،؛\-\+\\\/|\s]+/)
-          .map((i) => i.trim())
-          .filter(Boolean),
-        instructions: recipe,
-        image_url: recipeImage,
-        cooking_time: cookingTimeMatch ? parseInt(cookingTimeMatch[1]) : null,
-        difficulty: difficultyMatch ? difficultyMatch[1].toLowerCase() : null,
-        servings: servingsMatch ? parseInt(servingsMatch[1]) : null,
-      };
-
-      await recipeAPI.saveRecipe(recipeData);
-      setError("");
-      toast.success("Recipe saved successfully!");
+      const record = buildRecipeRecord({
+        text: recipeText,
+        imageUrl: recipeImage,
+        ingredients: generatedIngredients,
+      });
+      await recipeAPI.saveRecipe(record);
+      toast.success("Recipe saved successfully.");
     } catch (err) {
-      if (err instanceof Error) {
-        setError(`Failed to save recipe: ${err.message}`);
-        toast.error(`Failed to save recipe : ${err.message}`);
-      } else setError("Unknown Error");
+      const message = err.message || "Failed to save recipe.";
+      setError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -278,56 +146,131 @@ const RecipeApp = () => {
 
   const handleRecipeSelect = (recipe) => {
     setSelectedRecipe(recipe);
+    setImageFailed(false);
     setCurrentView("recipe");
   };
 
-  // Show setup guide if not configured
-  if (!isConfigured) {
-    return <SetupGuide />;
-  }
+  const handleAddToCart = () => {
+    if (selectedRecipe) {
+      const ingredients = Array.isArray(selectedRecipe.ingredients)
+        ? selectedRecipe.ingredients
+        : parseIngredientsInput(selectedRecipe.ingredients ?? "");
+      addToCart({
+        id: selectedRecipe.id,
+        title: selectedRecipe.title,
+        imageUrl: selectedRecipe.image_url ?? null,
+        unitPrice: estimateIngredientCost(ingredients, catalog),
+        quantity: 1,
+        source: "saved",
+      });
+      toast.success("Recipe added to cart.");
+      return;
+    }
 
-  if (!user) {
-    return <Auth onAuthChange={handleAuthChange} />;
-  }
+    if (!recipeText) return;
+    const slug = [
+      slugify(generatedDetails.title),
+      slugify(generatedIngredients.slice(0, 3).join(" ")),
+    ]
+      .filter(Boolean)
+      .join("-");
+
+    addToCart({
+      id: `generated-${slug}`,
+      title: generatedDetails.title,
+      imageUrl: recipeImage,
+      unitPrice: recipePrice,
+      quantity: 1,
+      source: "generated",
+    });
+    toast.success("Recipe added to cart.");
+  };
+
+  const activeDetails = selectedRecipe
+    ? {
+        title: selectedRecipe.title,
+        cookingTime: selectedRecipe.cooking_time,
+        difficulty: selectedRecipe.difficulty,
+        servings: selectedRecipe.servings,
+        instructions: selectedRecipe.instructions,
+      }
+    : generatedDetails;
+
+  const displayImage = selectedRecipe?.image_url || recipeImage;
+  const displayPrice = selectedRecipe
+    ? estimateIngredientCost(
+        Array.isArray(selectedRecipe.ingredients)
+          ? selectedRecipe.ingredients
+          : parseIngredientsInput(selectedRecipe.ingredients ?? ""),
+        catalog
+      )
+    : recipePrice;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-200 via-purple-200 to-pink-200 dark:bg-gradient-to-br dark:from-gray-900 dark:via-gray-800 dark:to-gray-900">
       <Header />
 
-      <div className="flex">
+      <div className="flex flex-col gap-6 px-4 py-8 lg:flex-row">
         <AllIngredients />
-        {/* Main Content */}
-        <main className="max-w-7xl mx-auto px-4 py-8">
+
+        <main className="w-full max-w-7xl mx-auto">
           {currentView === "generate" && (
-            <div className="max-w-2xl mx-auto">
-              <div className="bg-white/70 dark:bg-gray-900/70 backdrop-blur-xl border border-white/40 dark:border-gray-800 shadow-2xl rounded-3xl p-8">
-                <h2 className="text-2xl font-bold text-gray-800 dark:text-gray-100 mb-6 text-center">
-                  Generate New Recipe with AI
-                </h2>
+            <div className="mx-auto max-w-2xl">
+              <div className="rounded-3xl border border-white/40 bg-white/70 p-8 shadow-2xl backdrop-blur-xl dark:border-gray-800 dark:bg-gray-900/70">
+                <div className="mb-6 text-center">
+                  <h2 className="mb-2 text-2xl font-bold text-gray-800 dark:text-gray-100">
+                    Generate a recipe
+                  </h2>
+                  <p className="text-sm text-gray-600 dark:text-gray-300">
+                    Check the ingredients you have, then add any extras below.
+                  </p>
+                </div>
+
+                {selectedIngredientNames.length > 0 && (
+                  <div className="mb-5 rounded-2xl border border-blue-100 bg-blue-50 p-4 dark:border-blue-900 dark:bg-blue-950/40">
+                    <div className="mb-2 flex items-center justify-between text-sm font-medium text-blue-800 dark:text-blue-200">
+                      <span>Selected ingredients</span>
+                      <span>{selectedIngredientNames.length}</span>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {selectedIngredientNames.map((name) => (
+                        <span
+                          key={name}
+                          className="rounded-full bg-white px-3 py-1 text-xs font-medium text-blue-700 shadow-sm dark:bg-gray-800 dark:text-blue-200"
+                        >
+                          {name}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 <form onSubmit={generateRecipe} className="space-y-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Ingredients
+                    <label
+                      htmlFor="ingredients-input"
+                      className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-200"
+                    >
+                      Additional ingredients
                     </label>
                     <input
+                      id="ingredients-input"
                       type="text"
-                      value={ingredients}
-                      onChange={(e) => setIngredients(e.target.value)}
+                      value={ingredientsInput}
+                      onChange={(event) => setIngredientsInput(event.target.value)}
                       placeholder="e.g. chicken, rice, tomatoes, onions"
-                      className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-transparent transition-all duration-200 bg-white/80 shadow-sm"
-                      required
+                      className="w-full rounded-xl border border-gray-300 bg-white/80 px-4 py-3 shadow-sm transition-all duration-200 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-blue-400"
                     />
                   </div>
 
                   <button
                     type="submit"
                     disabled={loading}
-                    className="w-full px-8 py-3 bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500 text-white rounded-xl font-bold shadow-lg hover:scale-105 hover:shadow-xl transition-all duration-200 disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500 px-8 py-3 font-bold text-white shadow-lg transition-all duration-200 hover:scale-105 hover:shadow-xl disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {loading && (
                       <svg
-                        className="animate-spin h-5 w-5 text-white"
+                        className="h-5 w-5 animate-spin text-white"
                         xmlns="http://www.w3.org/2000/svg"
                         fill="none"
                         viewBox="0 0 24 24"
@@ -339,23 +282,21 @@ const RecipeApp = () => {
                           r="10"
                           stroke="currentColor"
                           strokeWidth="4"
-                        ></circle>
+                        />
                         <path
                           className="opacity-75"
                           fill="currentColor"
                           d="M4 12a8 8 0 018-8v8z"
-                        ></path>
+                        />
                       </svg>
                     )}
-                    {loading
-                      ? "Generating with AI..."
-                      : "Generate Recipe with AI"}
+                    {loading ? "Generating recipe..." : "Generate recipe"}
                   </button>
                 </form>
 
                 {error && (
-                  <div className="mt-4 bg-red-100 border border-red-300 rounded-xl p-4 text-center">
-                    <p className="text-red-700 font-semibold">{error}</p>
+                  <div className="mt-4 rounded-xl border border-red-300 bg-red-100 p-4 text-center">
+                    <p className="font-semibold text-red-700">{error}</p>
                   </div>
                 )}
               </div>
@@ -366,98 +307,94 @@ const RecipeApp = () => {
             <RecipeList onRecipeSelect={handleRecipeSelect} />
           )}
 
-          {currentView === "recipe" && (recipe || selectedRecipe) && (
-            <div className="max-w-4xl mx-auto">
-              <div className="bg-white/70 dark:bg-gray-900/70 backdrop-blur-xl border border-white/40 dark:border-gray-800 shadow-2xl rounded-3xl p-8">
-                <div className="flex items-center justify-between mb-6">
-                  <h2 className="text-2xl font-bold text-gray-800 dark:text-gray-100">
-                    {selectedRecipe
-                      ? selectedRecipe.title
-                      : "AI Generated Recipe"}
-                  </h2>
-                  <div className="flex gap-2">
-                    {!selectedRecipe && recipe && (
+          {currentView === "recipe" && (recipeText || selectedRecipe) && (
+            <div className="mx-auto max-w-4xl">
+              <div className="rounded-3xl border border-white/40 bg-white/70 p-8 shadow-2xl backdrop-blur-xl dark:border-gray-800 dark:bg-gray-900/70">
+                <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <h2 className="text-2xl font-bold text-gray-800 dark:text-gray-100">
+                      {activeDetails.title}
+                    </h2>
+                    <div className="mt-2 flex flex-wrap gap-2 text-xs font-medium text-gray-600 dark:text-gray-300">
+                      {activeDetails.cookingTime && (
+                        <span className="rounded-full bg-gray-100 px-3 py-1 dark:bg-gray-800">
+                          {activeDetails.cookingTime} min
+                        </span>
+                      )}
+                      {activeDetails.difficulty && (
+                        <span className="rounded-full bg-gray-100 px-3 py-1 capitalize dark:bg-gray-800">
+                          {activeDetails.difficulty}
+                        </span>
+                      )}
+                      {activeDetails.servings && (
+                        <span className="rounded-full bg-gray-100 px-3 py-1 dark:bg-gray-800">
+                          Serves {activeDetails.servings}
+                        </span>
+                      )}
+                      <span className="rounded-full bg-green-100 px-3 py-1 text-green-800 dark:bg-green-900/40 dark:text-green-200">
+                        Est. {formatPrice(displayPrice)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    {!selectedRecipe && recipeText && (
                       <button
+                        type="button"
                         onClick={saveRecipe}
                         disabled={loading}
-                        className="px-6 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors disabled:opacity-50"
+                        className="rounded-lg bg-green-500 px-5 py-2 text-white transition-colors hover:bg-green-600 disabled:opacity-50"
                       >
-                        {loading ? "Saving..." : "Save Recipe"}
+                        {loading ? "Saving..." : "Save recipe"}
                       </button>
                     )}
                     <button
-                      onClick={() =>
-                        setCartData({ display: true, recipeImage })
-                      }
-                      className="px-6 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors disabled:opacity-50"
+                      type="button"
+                      onClick={handleAddToCart}
+                      className="rounded-lg bg-green-500 px-5 py-2 text-white transition-colors hover:bg-green-600"
                     >
-                      Add To Cart
+                      Add to cart
                     </button>
                     <button
-                      onClick={() => setCurrentView("generate")}
-                      className="px-6 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600 transition-colors"
+                      type="button"
+                      onClick={() => {
+                        setSelectedRecipe(null);
+                        setCurrentView("generate");
+                      }}
+                      className="rounded-lg bg-gray-500 px-5 py-2 text-white transition-colors hover:bg-gray-600"
                     >
                       Back
                     </button>
                   </div>
                 </div>
 
-                {/* Recipe Image - Show prominently */}
                 <div className="mb-8">
                   <div className="relative">
-                    {recipeImage ? (
+                    {displayImage && !imageFailed ? (
                       <img
-                        src={recipeImage}
-                        alt={
-                          selectedRecipe
-                            ? selectedRecipe.title
-                            : "Generated Recipe"
-                        }
-                        className="w-full h-96 object-cover rounded-2xl shadow-2xl"
-                        onError={(e) => {
-                          console.log(
-                            "Image failed to load, using SVG placeholder"
-                          );
-                          e.target.style.display = "none";
-                          e.target.nextSibling.style.display = "block";
-                        }}
+                        src={displayImage}
+                        alt={activeDetails.title}
+                        className="h-96 w-full rounded-2xl object-cover shadow-2xl"
+                        onError={() => setImageFailed(true)}
                       />
-                    ) : null}
-
-                    {/* SVG Placeholder */}
-                    <div
-                      className={`w-full h-96 bg-gradient-to-br from-orange-100 to-red-100 rounded-2xl shadow-2xl flex items-center justify-center ${
-                        recipeImage ? "hidden" : "block"
-                      }`}
-                    >
-                      <img
-                        src={cockingBot}
-                        className="text-center w-full h-full mx-auto mb-4 text-orange-400"
-                      />
-                      {/* <div className="text-center">
-                        <svg
-                          className="w-24 h-24 mx-auto mb-4 text-orange-400"
-                          fill="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
-                        </svg>
-                        <h3 className="text-xl font-semibold text-gray-700 mb-2">
-                          Recipe Image
-                        </h3>
-                        <p className="text-gray-500">Generated with AI</p>
-                      </div> */}
-                    </div>
-
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent rounded-2xl"></div>
+                    ) : (
+                      <div className="flex h-96 w-full items-center justify-center rounded-2xl bg-gradient-to-br from-orange-100 to-red-100 shadow-2xl dark:from-orange-950 dark:to-red-950">
+                        <div className="text-center">
+                          <span className="text-7xl" aria-hidden="true">
+                            🍲
+                          </span>
+                          <p className="mt-3 text-sm font-medium text-gray-500 dark:text-gray-300">
+                            Recipe image unavailable
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                    <div className="pointer-events-none absolute inset-0 rounded-2xl bg-gradient-to-t from-black/20 to-transparent" />
                   </div>
                 </div>
 
-                {/* Recipe Content */}
-                <div className="prose max-w-none">
-                  <div className="text-gray-700 dark:text-gray-300 whitespace-pre-wrap leading-relaxed text-base bg-white/50 dark:bg-gray-800/50 p-6 rounded-xl">
-                    {selectedRecipe ? selectedRecipe.instructions : recipe}
-                  </div>
+                <div className="rounded-xl bg-white/50 p-6 text-base leading-relaxed text-gray-700 dark:bg-gray-800/50 dark:text-gray-300">
+                  <div className="whitespace-pre-wrap">{activeDetails.instructions}</div>
                 </div>
               </div>
             </div>
@@ -465,13 +402,7 @@ const RecipeApp = () => {
         </main>
       </div>
 
-      <CartModal
-        cartData={cartData}
-        setCartData={setCartData}
-        recipeImage={recipeImage}
-        recipePrice={recipePrice}
-      />
-
+      <CartModal />
       <Footer />
     </div>
   );

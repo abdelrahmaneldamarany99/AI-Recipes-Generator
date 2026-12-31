@@ -1,113 +1,98 @@
-import React from 'react';
-
 const SetupGuide = () => {
   return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-gradient-to-br from-blue-200 via-purple-200 to-pink-200 dark:bg-gradient-to-br dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 px-4 py-8">
-      <div className="backdrop-blur-xl bg-white/70 dark:bg-gray-900/80 border border-white/40 dark:border-gray-800 shadow-2xl rounded-3xl p-8 max-w-2xl w-full">
-        <div className="flex flex-col items-center mb-8">
-          <div className="bg-gradient-to-tr from-blue-400 via-purple-400 to-pink-400 rounded-full p-3 shadow-lg mb-4">
-            <span className="text-5xl">⚙️</span>
+    <div className="flex min-h-screen w-full items-center justify-center bg-gradient-to-br from-blue-200 via-purple-200 to-pink-200 px-4 py-8 dark:bg-gradient-to-br dark:from-gray-900 dark:via-gray-800 dark:to-gray-900">
+      <div className="w-full max-w-2xl rounded-3xl border border-white/40 bg-white/70 p-8 shadow-2xl backdrop-blur-xl dark:border-gray-800 dark:bg-gray-900/80">
+        <div className="mb-8 flex flex-col items-center">
+          <div className="mb-4 rounded-full bg-gradient-to-tr from-blue-400 via-purple-400 to-pink-400 p-3 shadow-lg">
+            <span className="text-5xl" aria-hidden="true">
+              ⚙️
+            </span>
           </div>
-          <h1 className="text-3xl font-extrabold text-gray-800 dark:text-gray-100 text-center drop-shadow mb-2 tracking-tight">
-            Setup Required
+          <h1 className="mb-2 text-center text-3xl font-extrabold tracking-tight text-gray-800 dark:text-gray-100">
+            Setup required
           </h1>
-          <p className="text-gray-600 dark:text-gray-300 text-center text-lg">
-            Please configure your environment variables to get started
+          <p className="text-center text-lg text-gray-600 dark:text-gray-300">
+            Connect the app to Supabase before using recipes.
           </p>
         </div>
 
         <div className="space-y-6">
-          <div className="bg-blue-50 border border-blue-200 rounded-xl p-6">
-            <h3 className="text-lg font-semibold text-blue-800 mb-3 flex items-center gap-2">
-              <span>📋</span>
-              Quick Setup Steps
+          <section className="rounded-xl border border-blue-200 bg-blue-50 p-6">
+            <h3 className="mb-3 flex items-center gap-2 text-lg font-semibold text-blue-800">
+              <span aria-hidden="true">1</span> Create environment variables
             </h3>
             <ol className="list-decimal list-inside space-y-2 text-blue-700">
-              <li>Create a <strong>.env.local</strong> file in the project root</li>
-              <li>Add your Supabase and Gemini API credentials</li>
+              <li>
+                Copy <code className="rounded bg-blue-100 px-2 py-1 text-sm">.env.example</code> to{" "}
+                <code className="rounded bg-blue-100 px-2 py-1 text-sm">.env.local</code>
+              </li>
+              <li>Paste your Supabase project URL and anon key</li>
               <li>Restart the development server</li>
             </ol>
-          </div>
+          </section>
 
-          <div className="bg-gray-50 border border-gray-200 rounded-xl p-6">
-            <h3 className="text-lg font-semibold text-gray-800 mb-3 flex items-center gap-2">
-              <span>🔑</span>
-              Required Environment Variables
+          <section className="rounded-xl border border-gray-200 bg-gray-50 p-6">
+            <h3 className="mb-3 flex items-center gap-2 text-lg font-semibold text-gray-800">
+              <span aria-hidden="true">2</span> Required values
             </h3>
             <div className="space-y-3">
               <div>
-                <code className="bg-gray-100 px-2 py-1 rounded text-sm font-mono">
+                <code className="rounded bg-gray-100 px-2 py-1 text-sm font-mono">
                   VITE_SUPABASE_URL
                 </code>
-                <p className="text-sm text-gray-600 mt-1">
-                  Your Supabase project URL (found in Project Settings → API)
+                <p className="mt-1 text-sm text-gray-600">
+                  Found in Supabase Dashboard → Project Settings → API.
                 </p>
               </div>
               <div>
-                <code className="bg-gray-100 px-2 py-1 rounded text-sm font-mono">
+                <code className="rounded bg-gray-100 px-2 py-1 text-sm font-mono">
                   VITE_SUPABASE_ANON_KEY
                 </code>
-                <p className="text-sm text-gray-600 mt-1">
-                  Your Supabase anonymous key (found in Project Settings → API)
+                <p className="mt-1 text-sm text-gray-600">
+                  Public anon key for browser authentication and database access.
                 </p>
               </div>
-              <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
-                <code className="bg-yellow-100 px-2 py-1 rounded text-sm font-mono">
-                  VITE_GEMINI_API_KEY
+              <div>
+                <code className="rounded bg-gray-100 px-2 py-1 text-sm font-mono">
+                  VITE_UNSPLASH_ACCESS_KEY
                 </code>
-                <p className="text-sm text-yellow-700 mt-1 font-semibold">
-                  ⚠️ REQUIRED for AI recipe generation! Get from <a href="https://makersuite.google.com/app/apikey" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">Google AI Studio</a>
+                <p className="mt-1 text-sm text-gray-600">
+                  Optional. Enables recipe images; the app works without it.
                 </p>
               </div>
             </div>
-          </div>
+          </section>
 
-          <div className="bg-green-50 border border-green-200 rounded-xl p-6">
-            <h3 className="text-lg font-semibold text-green-800 mb-3 flex items-center gap-2">
-              <span>📝</span>
-              Example .env.local File
+          <section className="rounded-xl border border-green-200 bg-green-50 p-6">
+            <h3 className="mb-3 flex items-center gap-2 text-lg font-semibold text-green-800">
+              <span aria-hidden="true">3</span> Example file
             </h3>
-            <pre className="bg-green-100 p-4 rounded-lg text-sm font-mono text-green-800 overflow-x-auto">
-{`# Supabase Configuration
-VITE_SUPABASE_URL=https://your-project.supabase.co
-VITE_SUPABASE_ANON_KEY=your-anon-key-here
-
-# Gemini API Key (REQUIRED for AI recipes)
-VITE_GEMINI_API_KEY=your-gemini-api-key-here`}
+            <pre className="overflow-x-auto rounded-lg bg-green-100 p-4 font-mono text-sm text-green-800">
+{`VITE_SUPABASE_URL=https://your-project.supabase.co
+VITE_SUPABASE_ANON_KEY=your-anon-key
+VITE_UNSPLASH_ACCESS_KEY=`}
             </pre>
-          </div>
+          </section>
 
-          <div className="bg-purple-50 border border-purple-200 rounded-xl p-6">
-            <h3 className="text-lg font-semibold text-purple-800 mb-3 flex items-center gap-2">
-              <span>🤖</span>
-              AI Recipe Generation
+          <section className="rounded-xl border border-purple-200 bg-purple-50 p-6">
+            <h3 className="mb-3 flex items-center gap-2 text-lg font-semibold text-purple-800">
+              <span aria-hidden="true">4</span> AI generation
             </h3>
-            <div className="space-y-2 text-purple-700">
-              <p>✅ The app now uses Google Gemini AI directly in the frontend</p>
-              <p>✅ No need for Edge Functions or Docker setup</p>
-              <p>✅ Just add your Gemini API key and start generating recipes!</p>
-            </div>
-          </div>
-
-          <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-6">
-            <h3 className="text-lg font-semibold text-yellow-800 mb-3 flex items-center gap-2">
-              <span>🚀</span>
-              Next Steps After Setup
-            </h3>
-            <div className="space-y-2 text-yellow-700">
-              <p>1. Run <code className="bg-yellow-100 px-2 py-1 rounded text-sm">npm run setup</code></p>
-              <p>2. Add your Gemini API key to <code className="bg-yellow-100 px-2 py-1 rounded text-sm">.env.local</code></p>
-              <p>3. Run <code className="bg-yellow-100 px-2 py-1 rounded text-sm">npm run dev</code></p>
-              <p>4. Start generating AI-powered recipes!</p>
-            </div>
-          </div>
+            <p className="text-purple-700">
+              Recipe text is generated by the Supabase Edge Function{" "}
+              <code className="rounded bg-purple-100 px-2 py-1 text-sm">generate-recipe</code>.
+              Store <code className="rounded bg-purple-100 px-2 py-1 text-sm">GEMINI_API_KEY</code>{" "}
+              as an Edge Function secret, not as a frontend variable.
+            </p>
+          </section>
 
           <div className="text-center">
             <button
+              type="button"
               onClick={() => window.location.reload()}
-              className="px-8 py-3 bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500 text-white rounded-xl font-bold shadow-lg hover:scale-105 hover:shadow-xl transition-all duration-200"
+              className="rounded-xl bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500 px-8 py-3 font-bold text-white shadow-lg transition-all duration-200 hover:scale-105 hover:shadow-xl"
             >
-              Reload After Setup
+              Reload after setup
             </button>
           </div>
         </div>
@@ -116,4 +101,4 @@ VITE_GEMINI_API_KEY=your-gemini-api-key-here`}
   );
 };
 
-export default SetupGuide; 
+export default SetupGuide;

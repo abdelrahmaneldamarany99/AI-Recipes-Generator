@@ -1,109 +1,105 @@
-// supabase/functions/generate-recipe/index.ts
-
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type",
 };
 
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+
 serve(async (req) => {
-  // Handle CORS preflight requests
-  if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders });
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
   }
 
   try {
-    const { ingredients, action = 'generate' } = await req.json();
+    const authHeader = req.headers.get("authorization");
+    if (!authHeader) {
+      return json({ error: "Missing authorization header" }, 401);
+    }
 
-    if (!ingredients || !Array.isArray(ingredients)) {
-      return new Response(
-        JSON.stringify({ error: "Invalid ingredients array." }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
+    const supabase = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
+    );
+    const token = authHeader.replace(/^Bearer\s+/i, "");
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser(token);
+
+    if (authError || !user) {
+      return json({ error: "Invalid session" }, 401);
+    }
+
+    const body = await req.json().catch(() => null);
+    const ingredients = Array.isArray(body?.ingredients)
+      ? body.ingredients
+          .filter((item: unknown) => typeof item === "string")
+          .map((item: string) => item.trim())
+          .filter(Boolean)
+          .slice(0, 20)
+      : [];
+
+    if (
+      ingredients.length === 0 ||
+      ingredients.some((item: string) => item.length > 80)
+    ) {
+      return json({ error: "Provide between 1 and 20 valid ingredients." }, 400);
     }
 
     const apiKey = Deno.env.get("GEMINI_API_KEY");
     if (!apiKey) {
-      return new Response(
-        JSON.stringify({ error: "Gemini API key not configured." }),
-        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
+      return json({ error: "Gemini API key is not configured." }, 500);
     }
 
-    if (action === 'generate') {
-      // Generate recipe text
-      const recipePrompt = `Create a detailed recipe using these ingredients: ${ingredients.join(", ")}. 
-      Please format the response with clear sections for Ingredients and Instructions. 
-      Also include cooking time, difficulty level (easy/medium/hard), and number of servings.`;
+    const prompt = `Create a practical recipe using these ingredients: ${ingredients.join(
+      ", "
+    )}.
+Format the response with:
+- A clear dish title on the first line
+- A complete ingredient list with quantities
+- Step-by-step cooking instructions
+- Cooking time in minutes
+- Difficulty level (easy, medium, or hard)
+- Number of servings
+Keep the recipe realistic and concise.`;
 
-      const geminiResponse = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [
-              {
-                role: "user",
-                parts: [{ text: recipePrompt }],
-              },
-            ],
-          }),
-        }
-      );
-
-      const geminiData = await geminiResponse.json();
-      const recipeText = geminiData.candidates?.[0]?.content?.parts?.[0]?.text;
-
-      if (!recipeText) {
-        return new Response(
-          JSON.stringify({ error: "Failed to generate recipe." }),
-          { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        );
+    const geminiResponse = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+        }),
       }
+    );
 
-      return new Response(JSON.stringify({ recipe: recipeText }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    } else if (action === 'generate-image') {
-      // Generate image using Gemini Vision API
-      const imagePrompt = `Create a beautiful, appetizing image of a dish made with these ingredients: ${ingredients.join(", ")}. 
-      The image should be high quality, well-lit, and showcase the finished dish in an appealing way.`;
+    const geminiData = await geminiResponse.json().catch(() => ({}));
+    const recipe = geminiData.candidates?.[0]?.content?.parts?.[0]?.text;
 
-      const imageResponse = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`,
+    if (!geminiResponse.ok || !recipe) {
+      return json(
         {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [
-              {
-                role: "user",
-                parts: [{ text: imagePrompt }],
-              },
-            ],
-          }),
-        }
-      );
-
-      const imageData = await imageResponse.json();
-      const imageUrl = imageData.candidates?.[0]?.content?.parts?.[0]?.text;
-
-      return new Response(JSON.stringify({ imageUrl }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    } else {
-      return new Response(
-        JSON.stringify({ error: "Invalid action specified." }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          error:
+            geminiData.error?.message || "Recipe generation is unavailable.",
+        },
+        geminiResponse.ok ? 502 : geminiResponse.status
       );
     }
-  } catch (err) {
-    return new Response(
-      JSON.stringify({ error: err.message }), 
-      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+
+    return json({ recipe });
+  } catch (error) {
+    return json(
+      { error: error instanceof Error ? error.message : "Unexpected error" },
+      500
     );
   }
 });
